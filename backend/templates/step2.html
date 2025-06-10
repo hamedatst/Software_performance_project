@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><title>Step 2: Query Timing</title>
+  <style>
+    body { font-family:sans-serif; background:#f4f4f4; padding:2rem; }
+    .box { background:#fff; padding:1.5rem; border-radius:6px; max-width:800px; margin:0 auto; box-shadow:0 2px 6px rgba(0,0,0,0.1); }
+    h1 { text-align:center; margin-bottom:1rem; }
+    form { display:flex; justify-content:center; margin-bottom:1.5rem; }
+    input[type=number] { width:120px; padding:0.5rem; font-size:1rem; margin-right:0.5rem; }
+    button { padding:0.5rem 1rem; font-size:1rem; background:#007BFF; color:#fff; border:none; border-radius:4px; }
+    .total { text-align:center; margin-bottom:1rem; font-size:1rem; color:#333; }
+    table { width:100%; border-collapse:collapse; margin-top:1rem; }
+    th, td { padding:0.5rem; border:1px solid #ddd; text-align:left; font-size:0.9rem; }
+    th { background:#f0f0f0; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Step 2: Measure Query Latencies</h1>
+
+    <form method="post">
+      {% csrf_token %}
+      {{ form.num_queries }}
+      <button type="submit">Run</button>
+    </form>
+
+    {% if total_time_ms is not None %}
+      <div class="total">🚀 Total time for {{ results|length }} requests: {{ total_time_ms }} ms</div>
+    {% endif %}
+
+    {% if results %}
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>tconst</th>
+            <th>URL</th>
+            <th>Status</th>
+            <th>Time (ms)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in results %}
+            <tr>
+              <td>{{ forloop.counter }}</td>
+              <td>{{ row.tconst }}</td>
+              <td><code>{{ row.url }}</code></td>
+              <td>{{ row.status }}</td>
+              <td>{{ row.time_ms }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </div>
+</body>
+</html>
