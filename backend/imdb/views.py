@@ -1,45 +1,53 @@
-# views.py
-
 from django.shortcuts import render
 from django.db.models import Q
 from .models import Movie, Ratings, Principal, Actors
+from django.contrib.postgres.search import TrigramSimilarity
+
+
 
 def index(request):
     query = request.GET.get('q', '').strip()
     movies_data = []
 
     if query:
-        movies = list(
-            Movie.objects.filter(
-                Q(primary_title__icontains=query) |
-                Q(original_title__icontains=query)
-            ).order_by('primary_title')
+        # 1) Trigram similarity search (requires pg_trgm extension & GIN indexes)
+        base_qs = (
+            Movie.objects
+                 .annotate(
+                     similarity=TrigramSimilarity('primary_title', query)
+                              + TrigramSimilarity('original_title', query)
+                 )
+                 .filter(similarity__gt=0.1)  # adjust threshold as needed
+                 .order_by('-similarity')
+                 .only('tconst', 'primary_title', 'original_title', 'runtime_minutes')
         )
-        tconsts = [m.tconst for m in movies]
 
-        # Fetch ratings in one go
+        # 2) Return only top 10 results
+        top_movies = list(base_qs[:10])
+        tconsts = [m.tconst for m in top_movies]
+
+        # 3) Fetch related data in bulk
         ratings_qs = Ratings.objects.filter(tconst__in=tconsts)
         ratings_map = {r.tconst: r for r in ratings_qs}
 
-        # Fetch principals (actors only)
-        principals = Principal.objects.filter(
+        principals_qs = Principal.objects.filter(
             tconst__in=tconsts,
             category='actor'
         )
-        nconsts = {p.nconst for p in principals}
-
-        actors_qs = Actors.objects.filter(nconst__in=nconsts)
+        actors_qs = Actors.objects.filter(
+            nconst__in=[p.nconst for p in principals_qs]
+        )
         actors_map = {a.nconst: a for a in actors_qs}
 
-        # Group actors by movie
+        # 4) Group actors by movie
         actors_by_movie = {tc: [] for tc in tconsts}
-        for p in principals:
+        for p in principals_qs:
             actor = actors_map.get(p.nconst)
             if actor:
                 actors_by_movie[p.tconst].append(actor)
 
-        # Build final list
-        for m in movies:
+        # 5) Build final data list
+        for m in top_movies:
             movies_data.append({
                 'movie': m,
                 'rating': ratings_map.get(m.tconst),
@@ -50,7 +58,6 @@ def index(request):
         'movies_data': movies_data,
         'query': query,
     })
-
 
 # your_app/views.py
 

@@ -3,7 +3,7 @@ from .views import index, step2
 
 urlpatterns = [
     path('', index, name='index'),
-    path('step2', step2, name='step2'),
+    # path('step2', step2, name='step2'),
 
 
 
